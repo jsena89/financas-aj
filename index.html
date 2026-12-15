@@ -10,7 +10,8 @@
   <meta name="apple-mobile-web-app-title" content="Finanças">
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2722%27 fill=%27%230f172a%27/%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2732%27 fill=%27%232563eb%27/%3E%3Ctext x=%2750%27 y=%2763%27 text-anchor=%27middle%27 font-family=%27Arial%27 font-weight=%27bold%27 font-size=%2744%27 fill=%27white%27%3E%24%3C/text%3E%3C/svg%3E">
+  <link rel="icon" type="image/png" href="./icon-192.png">
+  <link rel="alternate icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2722%27 fill=%27%231e242b%27/%3E%3Crect x=%2714%27 y=%2728%27 width=%2736%27 height=%2744%27 rx=%278%27 fill=%27%23334155%27/%3E%3Crect x=%2750%27 y=%2728%27 width=%2736%27 height=%2744%27 rx=%278%27 fill=%27%23facc15%27/%3E%3Ctext x=%2732%27 y=%2759%27 text-anchor=%27middle%27 font-family=%27Arial%27 font-weight=%27bold%27 font-size=%2728%27 fill=%27%23facc15%27%3E%24%3C/text%3E%3C/svg%3E">
   <style>
     :root {
       --bg: #f1f5f9;
@@ -29,8 +30,8 @@
       --red-bg: #fee2e2;
       --purple: #7c3aed;
       --purple-bg: #ede9fe;
-      --pink: #db2777;
-      --pink-bg: #fce7f3;
+      --teal: #0f766e;
+      --teal-bg: #ccfbf1;
       --radius: 16px;
     }
     * { box-sizing: border-box; }
@@ -52,7 +53,7 @@
       box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
     }
     .header-hero.modo-ana {
-      background: linear-gradient(135deg, #4c1d95 0%, #831843 100%);
+      background: linear-gradient(135deg, #0f172a 0%, #115e59 100%);
     }
     .topo {
       display: flex;
@@ -420,7 +421,7 @@
       color: #334155;
     }
     .tag-comp { background: #dbeafe; color: #1d4ed8; }
-    .tag-ana { background: #fce7f3; color: #be185d; }
+    .tag-ana { background: #ccfbf1; color: #0f766e; }
     .tag-reemb { background: #fef3c7; color: #92400e; }
     .tag-rec { background: #dcfce7; color: #15803d; }
     .tag-dup { background: #fee2e2; color: #991b1b; }
@@ -1426,7 +1427,7 @@
     body.dark-mode .parecer-card .card-title { color: #93c5fd !important; }
     body.dark-mode .tag { background: #1e293b; color: #cbd5e1; }
     body.dark-mode .tag-comp { background: rgba(37,99,235,0.25); color: #93c5fd; }
-    body.dark-mode .tag-ana { background: rgba(219,39,119,0.25); color: #f9a8d4; }
+    body.dark-mode .tag-ana { background: rgba(20,184,166,0.22); color: #5eead4; }
     body.dark-mode .tag-reemb { background: rgba(217,119,6,0.25); color: #fcd34d; }
     body.dark-mode .tag-rec { background: rgba(22,163,74,0.25); color: #86efac; }
     body.dark-mode .pill-neutral { background: #334155; color: #e2e8f0; }
@@ -2544,7 +2545,7 @@
       <!-- EXTRATO -->
       <div id="aba-extrato" class="card" style="display:none;">
         <div class="extrato-toolbar">
-          <input type="text" id="buscaTextoExtrato" placeholder="Buscar no extrato..." oninput="renderizarExtrato()">
+          <input type="text" id="buscaTextoExtrato" placeholder="Buscar no extrato..." oninput="agendarRenderExtrato()">
           <select id="ordemExtrato" onchange="renderizarExtrato()" style="width:auto; min-width:175px;">
             <option value="recentes">Mais recentes primeiro</option>
             <option value="cronologica">Ordem cronológica (dia 1 → 31)</option>
@@ -3433,6 +3434,10 @@
                     <option value="Individual Ana">Individual Ana</option>
                   </select>
                 </div>
+                <div class="campo">
+                  <label for="regraNomeAmigavel">Substituir título por (opcional)</label>
+                  <input type="text" id="regraNomeAmigavel" placeholder="Ex: Oba (deixe vazio p/ manter original)">
+                </div>
               </div>
               <div style="display:flex; gap:8px; margin-top:10px;">
                 <button type="submit" id="btnAddRegra" class="btn-azul">Salvar regra</button>
@@ -3857,6 +3862,17 @@
       return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
+    function pluralizar(n, singular, plural) {
+      const qtd = Number(n) || 0;
+      return qtd + ' ' + (qtd === 1 ? singular : plural);
+    }
+
+    let _timerBuscaExtrato = null;
+    function agendarRenderExtrato() {
+      if (_timerBuscaExtrato) clearTimeout(_timerBuscaExtrato);
+      _timerBuscaExtrato = setTimeout(function() { renderizarExtrato(); }, 180);
+    }
+
     function obterIconeCategoria(nomeCat) {
       const mapa = {
         'Salário': '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/>',
@@ -3884,7 +3900,7 @@
         'Alimentação/Padaria': '<path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/>',
         'Cultura': '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
         'Esporte': '<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>',
-        'Beleza': '<circle cx="12" cy="8" r="5"/><path d="M12 13v8M9 18h6"/>',
+        'Beleza': '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>',
         'Vestuário': '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
         'Tecnologia': '<rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/>',
         'Streaming/Assinaturas': '<rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 15 12 10 15 10 9"/>',
@@ -4512,7 +4528,7 @@
                     : formatarMoeda(entry.valEfetivo);
                   return '<div class="cat-detalhe-item">' +
                     '<div><div style="font-weight:600;">' + escaparHtml(it.descricao) + '</div>' +
-                    '<div style="font-size:11.5px; color:#64748b;">' + tags + formatarDataBR(it.dataCompra) + ' · ' + it.formaPagamento + ' · ' + (it.ehReembolso ? 'Recebido por ' : 'Pago por ') + it.pagador + '</div></div>' +
+                    '<div style="font-size:11.5px; color:#64748b;">' + tags + formatarDataBR(it.dataCompra) + ' · ' + escaparHtml(it.formaPagamento) + ' · ' + (it.ehReembolso ? 'Recebido por ' : 'Pago por ') + escaparHtml(it.pagador) + '</div></div>' +
                     '<div style="display:flex; align-items:center; gap:8px;">' +
                       '<strong>' + valTxt + '</strong>' +
                       '<button type="button" class="btn-mini btn-mini-blue" onclick="abrirModalEdicao(\'' + it.id + '\')">Editar</button>' +
@@ -4527,7 +4543,7 @@
             '<div class="cat-top">' +
               '<div class="cat-nome">' +
                 obterIconeCategoria(c.nome) +
-                '<span>' + c.nome + '</span>' +
+                '<span>' + escaparHtml(c.nome) + '</span>' +
                 pill +
                 '<svg class="cat-chevron' + (aberta ? ' aberto' : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>' +
               '</div>' +
@@ -4748,7 +4764,7 @@
       const rentabPct = totalAportado > 0 ? (lucro / totalAportado) * 100 : 0;
 
       document.getElementById('kpisInvestimentos').innerHTML =
-        '<div class="kpi-card"><div class="kpi-label">Patrimônio Atual (' + (ehCasal ? 'Casal' : nomeUser) + ')</div><div class="kpi-val">' + formatarMoeda(totalSaldo) + '</div><div class="kpi-sub">' + ativosVisiveis.length + ' ativos cadastrados</div></div>' +
+        '<div class="kpi-card"><div class="kpi-label">Patrimônio Atual (' + (ehCasal ? 'Casal' : nomeUser) + ')</div><div class="kpi-val">' + formatarMoeda(totalSaldo) + '</div><div class="kpi-sub">' + pluralizar(ativosVisiveis.length, 'ativo cadastrado', 'ativos cadastrados') + '</div></div>' +
         '<div class="kpi-card"><div class="kpi-label">Total Aportado</div><div class="kpi-val" style="color:#475569;">' + formatarMoeda(totalAportado) + '</div><div class="kpi-sub">Capital principal</div></div>' +
         '<div class="kpi-card"><div class="kpi-label">Retorno Total (c/ Proventos)</div><div class="kpi-val" style="color:' + (lucro >= 0 ? '#16a34a' : '#dc2626') + ';">' + (lucro >= 0 ? '+' : '') + formatarMoeda(lucro) + '</div><div class="kpi-sub">' + (rentabPct >= 0 ? '+' : '') + rentabPct.toFixed(2).replace('.', ',') + '% sobre aportes</div></div>' +
         '<div class="kpi-card"><div class="kpi-label">Proventos Recebidos</div><div class="kpi-val" style="color:#7c3aed;">' + formatarMoeda(totalDividendos) + '</div><div class="kpi-sub">Renda passiva acumulada</div></div>';
@@ -4814,7 +4830,7 @@
             '<div class="barra-trilho"><div class="barra-fill fill-purple" style="width:' + pct.toFixed(1) + '%;"></div></div>' +
             '<div style="font-size:12px; color:#64748b; margin-top:5px;">' +
               (falta > 0
-                ? 'Falta ' + formatarMoeda(falta) + ' · Prazo: ' + o.prazoMeses + ' meses · Sugestão: ' + formatarMoeda(aporteSugerido) + '/mês'
+                ? 'Falta ' + formatarMoeda(falta) + ' · Prazo: ' + pluralizar(o.prazoMeses, 'mês', 'meses') + ' · Sugestão: ' + formatarMoeda(aporteSugerido) + '/mês'
                 : 'Objetivo alcançado') +
             '</div>' +
           '</div>';
@@ -4914,7 +4930,7 @@
         document.getElementById('totalProventosBadge').textContent = 'Total: ' + formatarMoeda(somaProv);
         document.getElementById('listaProventos').innerHTML = provVisiveis.slice(0, 20).map(function(p) {
           return '<div class="item-lista">' +
-            '<div><div class="item-titulo">' + escaparHtml(p.ticker) + ' <span class="tag">' + p.dono + '</span></div>' +
+            '<div><div class="item-titulo">' + escaparHtml(p.ticker) + ' <span class="tag">' + escaparHtml(p.dono) + '</span></div>' +
             '<div class="item-meta">' + formatarDataBR(p.data) + (p.observacao ? (' · ' + escaparHtml(p.observacao)) : '') + '</div></div>' +
             '<div style="font-weight:700; color:#16a34a;">+' + formatarMoeda(p.valorRecebido) + '</div>' +
           '</div>';
@@ -5102,7 +5118,7 @@
           if (res.ativos) estado.ativos = res.ativos;
           atualizarTelasInstantaneo();
           mostrarMensagem('msgInvest', res.atualizados > 0
-            ? res.atualizados + ' ativo(s) da B3 atualizados com cotação Google Finance.'
+            ? pluralizar(res.atualizados, 'ativo da B3 atualizado', 'ativos da B3 atualizados') + ' com cotação Google Finance.'
             : 'Nenhum ativo com Ticker B3 cadastrado ainda.', true);
         })
         .withFailureHandler(function(err) {
@@ -5583,7 +5599,7 @@
 
               const metaG = ehIndividualVgm
                 ? (g.categoria + ' · ' + formatarDataBR(g.data))
-                : (tagDiv + g.categoria + ' · ' + formatarDataBR(g.data) + ' · ' + verboG + g.pagador);
+                : (tagDiv + escaparHtml(g.categoria) + ' · ' + formatarDataBR(g.data) + ' · ' + verboG + escaparHtml(g.pagador));
 
               return '<div class="item-lista">' +
                 '<div><div class="item-titulo">' + tagStatus + escaparHtml(g.descricao) + '</div>' +
@@ -5617,7 +5633,7 @@
           '</div>' +
           '<div style="text-align:right;">' +
             '<div style="font-weight:800; font-size:15px;">' + formatarMoeda(res.total) + '</div>' +
-            '<div style="font-size:11.5px; color:#64748b;">' + res.gastos.length + ' gastos</div>' +
+            '<div style="font-size:11.5px; color:#64748b;">' + pluralizar(res.gastos.length, 'gasto', 'gastos') + '</div>' +
           '</div>' +
         '</div>';
       }).join('');
@@ -6030,7 +6046,7 @@
       }
 
       document.getElementById('infoFiltroExtrato').textContent =
-        visiveis.length + ' lançamento(s) encontrado(s)' +
+        pluralizar(visiveis.length, 'lançamento encontrado', 'lançamentos encontrados') +
         (escopo === 'mes' ? (' em ' + formatarMesMinusculo(mesSel)) : (escopo === 'ano' ? (' em ' + anoSel) : ' em todo o histórico'));
 
       visiveis.forEach(function(item) {
@@ -6079,7 +6095,7 @@
             '<input type="checkbox" class="chk-lote" style="margin-top:3px;" ' + (sel ? 'checked' : '') + ' onchange="alternarSelecaoItemExtrato(\'' + item.id + '\', this.checked)">' +
             obterIconeCategoria(item.categoria) +
             '<div><div class="item-titulo">' + escaparHtml(item.descricao) + '</div>' +
-            '<div class="item-meta">' + tags + item.categoria + ' · ' + formatarDataBR(item.dataCompra) + ' · ' + verboPag + item.pagador + '</div></div>' +
+            '<div class="item-meta">' + tags + escaparHtml(item.categoria) + ' · ' + formatarDataBR(item.dataCompra) + ' · ' + verboPag + escaparHtml(item.pagador) + '</div></div>' +
           '</div>' +
           '<div style="text-align:right; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
             '<div style="font-weight:700;">' + (item.ehReembolso ? '-' : '') + valorExibido + '</div>' +
@@ -6569,7 +6585,7 @@
           };
         });
 
-        mostrarMensagem('msgImport', 'Analisando ' + preparados.length + ' itens...', true);
+        mostrarMensagem('msgImport', 'Analisando ' + pluralizar(preparados.length, 'item', 'itens') + '...', true);
         const pagador = document.getElementById('impPagador').value;
         const titularidade = document.getElementById('impTitularidade').value;
 
@@ -6594,9 +6610,9 @@
         return acc + (i.ehReembolso ? -i.valor : i.valor);
       }, 0);
       document.getElementById('resumoImport').textContent =
-        estado.itensImportacao.length + ' lidos · ' + sels.length + ' selecionados (Líquido: ' + formatarMoeda(totalLiquido) + ')' +
-        (estCount > 0 ? (' · ' + estCount + ' estorno(s)') : '') +
-        (dupCount > 0 ? (' · ' + dupCount + ' duplicado(s)') : '');
+        pluralizar(estado.itensImportacao.length, 'lido', 'lidos') + ' · ' + pluralizar(sels.length, 'selecionado', 'selecionados') + ' (Líquido: ' + formatarMoeda(totalLiquido) + ')' +
+        (estCount > 0 ? (' · ' + pluralizar(estCount, 'estorno', 'estornos')) : '') +
+        (dupCount > 0 ? (' · ' + pluralizar(dupCount, 'duplicado', 'duplicados')) : '');
     }
 
     function renderizarTabelaImportacao() {
@@ -6611,7 +6627,11 @@
         let badgeDup = '';
         let hintDup = '';
         let rowCls = '';
-        if (item.duplicado && item.tipoDuplicado === 'valor_data') {
+        if (item.duplicado && item.tipoDuplicado === 'dividido') {
+          badgeDup = '<span class="tag tag-reemb">Já lançado (dividido)</span>';
+          hintDup = '<div class="imp-dup-hint">Soma igual à compra dividida em ' + formatarDataBR(item.duplicadoMatchData) + ': ' + escaparHtml(item.duplicadoMatchDesc) + '</div>';
+          rowCls = 'linha-dup-warn';
+        } else if (item.duplicado && item.tipoDuplicado === 'valor_data') {
           badgeDup = '<span class="tag tag-reemb">Possível duplicado</span>';
           hintDup = '<div class="imp-dup-hint">Já lançado: "' + escaparHtml(item.duplicadoMatchDesc) + '" (' + formatarDataBR(item.duplicadoMatchData) + ')</div>';
           rowCls = 'linha-dup-warn';
@@ -6620,6 +6640,10 @@
           rowCls = 'linha-dup';
         } else if (item.ehReembolso) {
           rowCls = 'linha-estorno';
+        }
+        if (item.renomeadoAuto && item.descricaoOriginal && item.descricaoOriginal !== item.descricao) {
+          badgeDup += '<span class="tag tag-rec">Nome ajustado</span>';
+          hintDup += '<div class="imp-dup-hint" style="color:#0f766e;">Na fatura: "' + escaparHtml(item.descricaoOriginal) + '"</div>';
         }
         const badgeEst = item.ehReembolso ? '<span class="tag tag-rec">Estorno</span>' : '';
         const badgeRuido = item.ignorarPorRuido ? '<span class="tag">Fatura/Pgto</span>' : '';
@@ -6652,7 +6676,7 @@
 
     function atualizarCampoImport(idx, campo, valor) {
       estado.itensImportacao[idx][campo] = valor;
-      if (campo === 'categoria' || campo === 'titularidade') estado.itensImportacao[idx].editado = true;
+      if (campo === 'categoria' || campo === 'titularidade' || campo === 'descricao') estado.itensImportacao[idx].editado = true;
       if (campo === 'ehReembolso') {
         renderizarTabelaImportacao();
       } else if (campo === 'selecionado') {
@@ -6674,13 +6698,15 @@
             dataCompra: i.dataCompra,
             mesFatura: i.mesFatura,
             descricao: i.descricao,
+            descricaoOriginal: i.descricaoOriginal || i.descricao,
+            idGrupo: i.idGrupo || '',
             valor: i.valor,
             categoria: i.categoria,
             pagador: i.pagador,
             titularidade: i.titularidade,
             formaPagamento: i.formaPagamento,
             ehReembolso: !!i.ehReembolso,
-            aprenderRegra: aprender && (i.editado || i.origemRegra === 'Padrão')
+            aprenderRegra: aprender && (i.editado || i.origemRegra === 'Padrão' || (i.descricaoOriginal && i.descricao !== i.descricaoOriginal))
           };
         });
 
@@ -6691,8 +6717,8 @@
 
       const btn = document.getElementById('btnConfirmarImport');
       btn.disabled = true;
-      btn.textContent = 'Importando ' + selecionados.length + ' itens...';
-      mostrarCarregamento('Importando ' + selecionados.length + ' lançamentos...');
+      btn.textContent = 'Importando ' + pluralizar(selecionados.length, 'item', 'itens') + '...';
+      mostrarCarregamento('Importando ' + pluralizar(selecionados.length, 'lançamento', 'lançamentos') + '...');
 
       google.script.run
         .withSuccessHandler(function(res) {
@@ -6705,7 +6731,7 @@
           document.getElementById('areaRevisaoImport').style.display = 'none';
           document.getElementById('arquivoExtrato').value = '';
           estado.itensImportacao = [];
-          mostrarMensagem('msgImport', res.importados + ' lançamentos importados com sucesso.', true);
+          mostrarMensagem('msgImport', pluralizar(res.importados, 'lançamento importado', 'lançamentos importados') + ' com sucesso.', true);
           atualizarTelasInstantaneo();
         })
         .withFailureHandler(function(err) {
@@ -6809,7 +6835,7 @@
       const qtdMeses = mesesAtivos.length;
 
       document.getElementById('subInfoAnual').textContent =
-        (ehCasal ? 'Visão Casal' : 'Base ' + nomeUser) + ' · ' + qtdMeses + ' mês(es) com movimentação em ' + ano;
+        (ehCasal ? 'Visão Casal' : 'Base ' + nomeUser) + ' · ' + pluralizar(qtdMeses, 'mês', 'meses') + ' com movimentação em ' + ano;
 
       let totRec = 0, totEss = 0, totEst = 0, totDesp = 0, totDoa = 0;
       const totCatAno = {};
@@ -6901,7 +6927,7 @@
               : '<span class="pill pill-ok">Dentro do teto</span>';
             return '<div class="cat-row">' +
               '<div class="cat-top">' +
-                '<div class="cat-nome">' + obterIconeCategoria(c.nome) + '<span>' + c.nome + '</span> ' + badgeEst + '</div>' +
+                '<div class="cat-nome">' + obterIconeCategoria(c.nome) + '<span>' + escaparHtml(c.nome) + '</span> ' + badgeEst + '</div>' +
                 '<div class="cat-valores"><strong>' + formatarMoeda(c.total) + '</strong> · Média ' + formatarMoeda(c.media) + '/mês (' + c.pctDesp.toFixed(1).replace('.', ',') + '%)</div>' +
               '</div>' +
               '<div class="barra-trilho"><div class="barra-fill fill-blue" style="width:' + Math.min(100, c.pctDesp * 2.5).toFixed(1) + '%;"></div></div>' +
@@ -6980,7 +7006,7 @@
         linhasParecer.push('<strong>5. Reserva de emergência:</strong> Sua reserva de ' + mesesReserva + ' meses (' + formatarMoeda(metaResValor) + ') já está completa. Você pode direcionar novos aportes para FIIs e objetivos de longo prazo.');
       } else if (mediaLivre > 0 && metaResValor > 0) {
         const mesesFaltam = Math.ceil(faltaRes / mediaLivre);
-        linhasParecer.push('<strong>5. Ritmo para a reserva de ' + mesesReserva + ' meses:</strong> Com custo médio de ' + formatarMoeda(mediaDesp) + '/mês, sua reserva ideal é de <strong>' + formatarMoeda(metaResValor) + '</strong>. Faltam ' + formatarMoeda(faltaRes) + '. Mantendo sua sobra média de ' + formatarMoeda(mediaLivre) + '/mês, você fecha essa meta em cerca de <strong>' + mesesFaltam + ' meses</strong>.');
+        linhasParecer.push('<strong>5. Ritmo para a reserva de ' + mesesReserva + ' meses:</strong> Com custo médio de ' + formatarMoeda(mediaDesp) + '/mês, sua reserva ideal é de <strong>' + formatarMoeda(metaResValor) + '</strong>. Faltam ' + formatarMoeda(faltaRes) + '. Mantendo sua sobra média de ' + formatarMoeda(mediaLivre) + '/mês, você fecha essa meta em cerca de <strong>' + pluralizar(mesesFaltam, 'mês', 'meses') + '</strong>.');
       }
 
       boxParecer.innerHTML = linhasParecer.map(function(p) {
@@ -7176,7 +7202,7 @@
         : regsFilt.map(function(r) {
             const pEsc = r.palavraChave.replace(/'/g, "\\'");
             return '<div class="item-lista">' +
-              '<div><div class="item-titulo">' + escaparHtml(r.palavraChave) + ' <span style="color:var(--muted); font-weight:400;">→</span> <span class="tag tag-comp">' + escaparHtml(r.categoria) + '</span>' + (r.titularidade ? (' <span class="tag">' + escaparHtml(r.titularidade) + '</span>') : '') + '</div></div>' +
+              '<div><div class="item-titulo">' + escaparHtml(r.palavraChave) + ' <span style="color:var(--muted); font-weight:400;">→</span> <span class="tag tag-comp">' + escaparHtml(r.categoria) + '</span>' + (r.titularidade ? (' <span class="tag">' + escaparHtml(r.titularidade) + '</span>') : '') + (r.nomeAmigavel ? (' <span class="tag tag-rec">Nome: ' + escaparHtml(r.nomeAmigavel) + '</span>') : '') + '</div></div>' +
               '<div style="display:flex; gap:6px;">' +
                 '<button type="button" class="btn-mini btn-mini-blue" onclick="iniciarEdicaoRegra(\'' + pEsc + '\')">Editar</button>' +
                 '<button type="button" class="btn-mini btn-mini-del" onclick="removerRegraCfg(\'' + pEsc + '\')">Excluir</button>' +
@@ -7358,6 +7384,7 @@
       document.getElementById('regraPalavra').value = r.palavraChave;
       document.getElementById('regraCat').value = r.categoria;
       document.getElementById('regraTit').value = r.titularidade || '';
+      if (document.getElementById('regraNomeAmigavel')) document.getElementById('regraNomeAmigavel').value = r.nomeAmigavel || '';
       document.getElementById('btnAddRegra').textContent = 'Atualizar regra';
       document.getElementById('formBoxRegraCfg').style.display = 'block';
       document.getElementById('regraPalavra').focus();
@@ -7368,6 +7395,7 @@
       document.getElementById('tituloFormRegra').textContent = 'Nova regra automática';
       document.getElementById('regraPalavra').value = '';
       document.getElementById('regraTit').value = '';
+      if (document.getElementById('regraNomeAmigavel')) document.getElementById('regraNomeAmigavel').value = '';
       document.getElementById('btnAddRegra').textContent = 'Salvar regra';
       document.getElementById('formBoxRegraCfg').style.display = 'none';
     }
@@ -7378,6 +7406,7 @@
       const palavra = document.getElementById('regraPalavra').value;
       const cat = document.getElementById('regraCat').value;
       const tit = document.getElementById('regraTit').value;
+      const nomeAmig = document.getElementById('regraNomeAmigavel') ? document.getElementById('regraNomeAmigavel').value.trim() : '';
 
       google.script.run
         .withSuccessHandler(function(res) {
@@ -7391,7 +7420,7 @@
         .withFailureHandler(function(err) {
           mostrarToast('Erro ao salvar regra: ' + err.message, 'erro');
         })
-        .salvarRegraImportacao(palavra, cat, tit, original);
+        .salvarRegraImportacao(palavra, cat, tit, original, nomeAmig);
     }
 
     function removerRegraCfg(palavra) {
@@ -7513,8 +7542,8 @@
       });
 
       document.getElementById('kpisVencimentos').innerHTML =
-        '<div class="kpi-card"><div class="kpi-label">Fixas Previstas (' + formatarMesMinusculo(mesSel) + ')</div><div class="kpi-val">' + formatarMoeda(totalPrevisto) + '</div><div class="kpi-sub">' + recsVisiveis.length + ' contas cadastradas</div></div>' +
-        '<div class="kpi-card"><div class="kpi-label">Já Lançadas no Mês</div><div class="kpi-val" style="color:#16a34a;">' + formatarMoeda(totalLancado) + '</div><div class="kpi-sub">' + qtdPendentes + ' pendente(s)</div></div>' +
+        '<div class="kpi-card"><div class="kpi-label">Fixas Previstas (' + formatarMesMinusculo(mesSel) + ')</div><div class="kpi-val">' + formatarMoeda(totalPrevisto) + '</div><div class="kpi-sub">' + pluralizar(recsVisiveis.length, 'conta cadastrada', 'contas cadastradas') + '</div></div>' +
+        '<div class="kpi-card"><div class="kpi-label">Já Lançadas no Mês</div><div class="kpi-val" style="color:#16a34a;">' + formatarMoeda(totalLancado) + '</div><div class="kpi-sub">' + pluralizar(qtdPendentes, 'pendente', 'pendentes') + '</div></div>' +
         '<div class="kpi-card"><div class="kpi-label">Fatura Cartão (Dia ' + diaVencCartao + ')</div><div class="kpi-val" style="color:#2563eb;">' + formatarMoeda(totalCartaoMes) + '</div><div class="kpi-sub">Total no cartão (' + nomeUser + ')</div></div>';
 
       const boxCal = document.getElementById('listaCalendarioVencimentos');
@@ -7538,7 +7567,7 @@
             '<div class="cal-dia ' + item.status + '"><small>Dia</small>' + String(r.diaVencimento).padStart(2, '0') + '</div>' +
             '<div>' +
               '<div class="item-titulo">' + escaparHtml(r.descricao) + ' ' + item.pillHtml + '</div>' +
-              '<div class="item-meta">' + r.categoria + ' · ' + r.formaPagamento + ' · ' + r.titularidade + ' · ' + (r.bloco === 'Receita' ? 'Recebido por ' : 'Pago por ') + r.pagador + '</div>' +
+              '<div class="item-meta">' + escaparHtml(r.categoria) + ' · ' + escaparHtml(r.formaPagamento) + ' · ' + escaparHtml(r.titularidade) + ' · ' + (r.bloco === 'Receita' ? 'Recebido por ' : 'Pago por ') + escaparHtml(r.pagador) + '</div>' +
             '</div>' +
           '</div>' +
           '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
@@ -7686,7 +7715,7 @@
               if (res.criados && res.criados.length > 0) {
                 estado.todosLancamentos = estado.todosLancamentos.concat(res.criados);
                 atualizarTelasInstantaneo();
-                mostrarMensagem('msgRecorrentes', res.criados.length + ' conta(s) gerada(s) em ' + formatarMesMinusculo(mes) + (res.ignorados ? (' (' + res.ignorados + ' já estavam lançadas).') : '.'), true);
+                mostrarMensagem('msgRecorrentes', pluralizar(res.criados.length, 'conta gerada', 'contas geradas') + ' em ' + formatarMesMinusculo(mes) + (res.ignorados ? (' (' + pluralizar(res.ignorados, 'já estava lançada', 'já estavam lançadas') + ').') : '.'), true);
               } else {
                 mostrarMensagem('msgRecorrentes', 'Todas as contas fixas já estavam lançadas em ' + formatarMesMinusculo(mes) + '.', true);
               }
@@ -7791,7 +7820,7 @@
         '<div class="kpi-card"><div class="kpi-label">Saúde Dedutível (Líquido)</div><div class="kpi-val" style="color:#16a34a;">' + formatarMoeda(ir.saudeDedutivel) + '</div><div class="kpi-sub">Parcela efetivamente paga</div></div>' +
         '<div class="kpi-card"><div class="kpi-label">Proventos Isentos (' + ir.ano + ')</div><div class="kpi-val" style="color:#7c3aed;">' + formatarMoeda(ir.totalProventos) + '</div><div class="kpi-sub">FIIs e dividendos</div></div>';
 
-      document.getElementById('badgeSaudeIR').textContent = ir.itensSaude.length + ' lançamentos';
+      document.getElementById('badgeSaudeIR').textContent = pluralizar(ir.itensSaude.length, 'lançamento', 'lançamentos');
       document.getElementById('listaSaudeIR').innerHTML = ir.itensSaude.length === 0
         ? '<p style="color:#64748b; font-size:13px;">Nenhum lançamento de Saúde em ' + ir.ano + '.</p>'
         : ir.itensSaude.map(function(s) {
@@ -7912,7 +7941,7 @@
 
       const serie = Object.keys(porMes).sort().map(function(m) { return porMes[m]; });
       document.getElementById('subInfoPatrimonio').textContent =
-        (ehCasal ? 'Patrimônio Compartilhado' : 'Patrimônio de ' + nomeUser) + ' · ' + serie.length + ' mês(es) registrado(s)';
+        (ehCasal ? 'Patrimônio Compartilhado' : 'Patrimônio de ' + nomeUser) + ' · ' + pluralizar(serie.length, 'mês registrado', 'meses registrados');
 
       const atual = serie.length > 0 ? serie[serie.length - 1] : null;
       const anterior = serie.length > 1 ? serie[serie.length - 2] : null;
@@ -8259,7 +8288,7 @@
       if (files.length === 0) return;
       let pendentes = files.length;
       const box = document.getElementById('statusCompNovo');
-      if (box) box.innerHTML = '<span style="font-size:12px; color:#0369a1; font-weight:600;">Preparando ' + pendentes + ' arquivo(s)...</span>';
+      if (box) box.innerHTML = '<span style="font-size:12px; color:#0369a1; font-weight:600;">Preparando ' + pluralizar(pendentes, 'arquivo', 'arquivos') + '...</span>';
       files.forEach(function(file) {
         lerArquivoComprovante(file, function(b64, nome) {
           if (b64) estado.compNovosLista.push({ base64: b64, nome: nome });
@@ -8314,7 +8343,7 @@
       if (files.length === 0) return;
       let pendentes = files.length;
       const box = document.getElementById('statusCompEd');
-      if (box) box.innerHTML = '<span style="font-size:12px; color:#0369a1; font-weight:600;">Preparando ' + pendentes + ' arquivo(s)...</span>';
+      if (box) box.innerHTML = '<span style="font-size:12px; color:#0369a1; font-weight:600;">Preparando ' + pluralizar(pendentes, 'arquivo', 'arquivos') + '...</span>';
       files.forEach(function(file) {
         lerArquivoComprovante(file, function(b64, nome) {
           if (b64) estado.compEdNovosLista.push({ base64: b64, nome: nome });
@@ -8979,7 +9008,7 @@
       const infoEl = document.getElementById('infoQtdSelecionados');
       const btnDel = document.getElementById('btnExcluirLoteExtrato');
 
-      if (infoEl) infoEl.textContent = totalSel > 0 ? (totalSel + ' selecionado(s)') : '';
+      if (infoEl) infoEl.textContent = totalSel > 0 ? (pluralizar(totalSel, 'selecionado', 'selecionados')) : '';
       if (btnDel) {
         btnDel.style.display = totalSel > 0 ? 'inline-block' : 'none';
         btnDel.textContent = 'Excluir selecionados (' + totalSel + ')';
@@ -9007,8 +9036,8 @@
       if (ids.length === 0) return;
 
       abrirSheetConfirm({
-        titulo: 'Excluir ' + ids.length + ' lançamento(s)',
-        mensagem: 'Tem certeza que deseja excluir os ' + ids.length + ' lançamentos selecionados? Esta ação não pode ser desfeita.',
+        titulo: 'Excluir ' + pluralizar(ids.length, 'lançamento', 'lançamentos'),
+        mensagem: ids.length === 1 ? 'Tem certeza que deseja excluir o lançamento selecionado? Esta ação não pode ser desfeita.' : ('Tem certeza que deseja excluir os ' + ids.length + ' lançamentos selecionados? Esta ação não pode ser desfeita.'),
         textoConfirmar: 'Excluir todos',
         perigoso: true,
         onConfirmar: function() {
@@ -9016,14 +9045,14 @@
           ids.forEach(function(id) { mapa[id] = true; });
           const backup = estado.todosLancamentos.slice();
 
-          mostrarCarregamento('Excluindo ' + ids.length + ' lançamentos...');
+          mostrarCarregamento('Excluindo ' + pluralizar(ids.length, 'lançamento', 'lançamentos') + '...');
           google.script.run
             .withSuccessHandler(function(res) {
               ocultarCarregamento();
               estado.todosLancamentos = estado.todosLancamentos.filter(function(l) { return !mapa[l.id]; });
               estado.selecionadosExtrato = {};
               atualizarTelasInstantaneo();
-              mostrarToast((res.removidos || ids.length) + ' lançamento(s) excluído(s).', 'ok');
+              mostrarToast(pluralizar(res.removidos || ids.length, 'lançamento excluído', 'lançamentos excluídos') + '.', 'ok');
             })
             .withFailureHandler(function(err) {
               ocultarCarregamento();
@@ -9472,11 +9501,14 @@
       if (contextoDivisao.modo === 'importador') {
         const orig = estado.itensImportacao[contextoDivisao.idxImport];
         if (!orig) return;
+        const idGrupoDiv = 'DIV-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
         const novos = contextoDivisao.partes.map(function(p) {
           return {
             dataCompra: orig.dataCompra,
             mesFatura: orig.mesFatura,
             descricao: p.descricao,
+            descricaoOriginal: orig.descricaoOriginal || orig.descricao,
+            idGrupo: idGrupoDiv,
             valor: Math.round((parseFloat(p.valor) || 0) * 100) / 100,
             ehReceita: false,
             ehReembolso: !!orig.ehReembolso,
@@ -9574,9 +9606,12 @@
                 if (onErr) onErr(new Error('Endereço do servidor Apps Script não configurado.'));
                 return;
               }
+              const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+              const timerId = ctrl ? setTimeout(function() { ctrl.abort(); }, 25000) : null;
               fetch(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                signal: ctrl ? ctrl.signal : undefined,
                 body: JSON.stringify({
                   acao: String(prop),
                   token: obterTokenSessaoPWA(),
@@ -9585,6 +9620,7 @@
               })
               .then(function(r) { return r.json(); })
               .then(function(res) {
+                if (timerId) clearTimeout(timerId);
                 if (res && res.ok) {
                   if (onOk) onOk(res.dados);
                 } else {
@@ -9596,7 +9632,11 @@
                 }
               })
               .catch(function(err) {
-                if (onErr) onErr(err || new Error('Sem conexão com o servidor.'));
+                if (timerId) clearTimeout(timerId);
+                const msgErr = (err && err.name === 'AbortError')
+                  ? 'Tempo limite esgotado ao conectar com o servidor. Tente novamente.'
+                  : ((err && err.message) ? err.message : 'Sem conexão com o servidor.');
+                if (onErr) onErr(new Error(msgErr));
               });
             };
           }
