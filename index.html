@@ -2179,6 +2179,7 @@
           </div>
           <div class="topo-acoes">
             <button type="button" id="btnBloquearManual" class="topo-icon-btn" title="Bloquear tela agora" style="display:none;" onclick="bloquearTelaAgora()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></button>
+            <button type="button" id="btnSincronizarAgora" class="topo-icon-btn" title="Atualizar dados agora" onclick="sincronizarDadosServidor(false)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
             <button type="button" id="btnPrivacidade" class="topo-icon-btn" title="Ocultar ou exibir valores" onclick="alternarPrivacidade()"></button>
             <span id="syncPill" class="badge-user" style="display:none;">Sincronizando...</span>
             <button type="button" id="btnTema" class="topo-icon-btn" title="Alternar modo claro e escuro" onclick="alternarTema()"></button>
@@ -2578,20 +2579,28 @@
 
         <div id="painelFiltrosExtrato" class="filtros-extrato" style="display:none;">
           <div class="filtros-extrato-grid">
-            <select id="filtroEscopoExtrato" onchange="renderizarExtrato()">
+            <select id="filtroEscopoExtrato" onchange="limparSelecaoExtratoERender()">
               <option value="mes">Apenas mês selecionado</option>
               <option value="ano">Ano inteiro</option>
               <option value="todos">Todo o histórico</option>
             </select>
-            <select id="filtroCatExtrato" onchange="renderizarExtrato()">
+            <select id="filtroCatExtrato" onchange="limparSelecaoExtratoERender()">
               <option value="">Todas categorias</option>
             </select>
-            <select id="filtroPagExtrato" onchange="renderizarExtrato()">
+            <select id="filtroPagExtrato" onchange="limparSelecaoExtratoERender()">
               <option value="">Todos pagadores</option>
               <option value="Julio">Pago por Julio</option>
               <option value="Ana">Pago por Ana</option>
             </select>
-            <select id="filtroFormaExtrato" onchange="renderizarExtrato()">
+            <select id="filtroTitExtrato" onchange="limparSelecaoExtratoERender()">
+              <option value="">Todas titularidades</option>
+              <option value="meus">Apenas meus gastos (Individual + 50/50)</option>
+              <option value="outro">Pago para o outro (Acerto)</option>
+              <option value="Compartilhado">Compartilhado (50/50)</option>
+              <option value="Individual Julio">Individual Julio</option>
+              <option value="Individual Ana">Individual Ana</option>
+            </select>
+            <select id="filtroFormaExtrato" onchange="limparSelecaoExtratoERender()">
               <option value="">Todas formas</option>
               <option value="Cartão de Crédito">Cartão de Crédito</option>
               <option value="Pix/Débito">Pix/Débito</option>
@@ -2603,6 +2612,7 @@
         <div id="infoFiltroExtrato" style="font-size:12px; color:#64748b; margin-bottom:10px; font-weight:600;"></div>
 
         <div class="kpi-grid" id="resumoExtrato"></div>
+        <div id="bannerDuplicadosExtrato" style="display:none;"></div>
         <div id="barraSelecaoExtrato" class="extrato-lote-bar" style="display:none;">
           <label>
             <input type="checkbox" id="chkSelecionarTodosExtrato" class="chk-lote" onchange="alternarSelecionarTodosExtrato(this.checked)">
@@ -3821,7 +3831,10 @@
       tipoAtual: 'despesa',
       filtroInstituicao: 'Todas',
       categoriaAberta: '',
-      itensImportacao: []
+      itensImportacao: [],
+      loteImportId: '',
+      duplicadosExtratoIds: [],
+      duplicadosExtratoResumo: []
     };
 
     function usuarioAtivoNome() {
@@ -5093,6 +5106,7 @@
           const idx = estado.ativos.findIndex(function(x) { return x.id === res.ativo.id; });
           if (idx >= 0) estado.ativos[idx] = res.ativo;
           else estado.ativos.push(res.ativo);
+          if (res.movimento) estado.movimentosInvestimentos.push(res.movimento);
           fecharFormAtivo();
           atualizarTelasInstantaneo();
           mostrarMensagem('msgInvest', idx >= 0 ? 'Ativo atualizado sem perder seus valores.' : 'Ativo cadastrado com sucesso.', true);
@@ -5220,6 +5234,7 @@
         perigoso: true,
         onConfirmar: function() {
           estado.ativos = estado.ativos.filter(function(a) { return a.id !== id; });
+          estado.movimentosInvestimentos = estado.movimentosInvestimentos.filter(function(m) { return m.ativoId !== id; });
           atualizarTelasInstantaneo();
           mostrarToast('Ativo removido.', 'ok');
           google.script.run.excluirAtivoInvestimento(id);
@@ -5994,7 +6009,9 @@
       const termo = (document.getElementById('buscaTextoExtrato').value || '').toLowerCase().trim();
       const fCat = document.getElementById('filtroCatExtrato').value;
       const fPag = document.getElementById('filtroPagExtrato').value;
+      const fTit = document.getElementById('filtroTitExtrato') ? document.getElementById('filtroTitExtrato').value : '';
       const fForma = document.getElementById('filtroFormaExtrato').value;
+      const outroUser = nomeUser === 'Ana' ? 'Julio' : 'Ana';
 
       let base = [];
       if (escopo === 'mes') {
@@ -6019,25 +6036,40 @@
       let receitas = 0;
       let despesasLiquidas = 0;
       let doacoes = 0;
+      let pagoParaOutro = 0;
 
       const visiveis = base.filter(function(item) {
-        const podeVer = ehCasal || item.titularidade === 'Compartilhado' || item.titularidade === 'Individual ' + nomeUser;
+        const podeVer = ehCasal ||
+          item.titularidade === 'Compartilhado' ||
+          item.titularidade === 'Individual ' + nomeUser ||
+          item.pagador === nomeUser;
         if (!podeVer) return false;
         if (fCat && item.categoria !== fCat) return false;
         if (fPag && item.pagador !== fPag) return false;
+        if (fTit === 'meus' && item.titularidade !== 'Compartilhado' && item.titularidade !== 'Individual ' + nomeUser) return false;
+        if (fTit === 'outro' && item.titularidade !== 'Individual ' + outroUser) return false;
+        if (fTit && fTit !== 'meus' && fTit !== 'outro' && item.titularidade !== fTit) return false;
         if (fForma && item.formaPagamento !== fForma) return false;
         if (termo) {
-          const alvo = (item.descricao + ' ' + item.categoria + ' ' + item.mesFatura).toLowerCase();
+          const alvo = (item.descricao + ' ' + item.categoria + ' ' + item.mesFatura + ' ' + item.titularidade).toLowerCase();
           if (alvo.indexOf(termo) === -1) return false;
         }
         return true;
       });
       estado.ultimosVisiveisExtrato = visiveis.map(function(v) { return v.id; });
 
+      // Remove qualquer seleção órfã que não está mais visível
+      const mapaVis = {};
+      estado.ultimosVisiveisExtrato.forEach(function(id) { mapaVis[id] = true; });
+      Object.keys(estado.selecionadosExtrato).forEach(function(k) {
+        if (!mapaVis[k]) delete estado.selecionadosExtrato[k];
+      });
+
       let qtdFiltros = 0;
       if (escopo !== 'mes') qtdFiltros++;
       if (fCat) qtdFiltros++;
       if (fPag) qtdFiltros++;
+      if (fTit) qtdFiltros++;
       if (fForma) qtdFiltros++;
       const bFilt = document.getElementById('badgeQtdFiltros');
       if (bFilt) {
@@ -6050,8 +6082,13 @@
         (escopo === 'mes' ? (' em ' + formatarMesMinusculo(mesSel)) : (escopo === 'ano' ? (' em ' + anoSel) : ' em todo o histórico'));
 
       visiveis.forEach(function(item) {
-        let fator = (!ehCasal && item.titularidade === 'Compartilhado') ? 0.5 : 1;
         const sinal = item.ehReembolso ? -1 : 1;
+        const ehIndOutro = !ehCasal && item.titularidade !== 'Compartilhado' && item.titularidade !== 'Individual ' + nomeUser;
+        if (ehIndOutro) {
+          if (item.bloco !== 'Receita') pagoParaOutro += item.valor * sinal;
+          return;
+        }
+        let fator = (!ehCasal && item.titularidade === 'Compartilhado') ? 0.5 : 1;
         const val = item.valor * fator * sinal;
 
         if (item.bloco === 'Receita') receitas += item.valor;
@@ -6062,7 +6099,13 @@
       document.getElementById('resumoExtrato').innerHTML =
         '<div class="kpi-card"><div class="kpi-label">Receitas (' + (ehCasal ? 'Casal' : nomeUser) + ')</div><div class="kpi-val" style="color:#16a34a;">' + formatarMoeda(receitas) + '</div></div>' +
         '<div class="kpi-card"><div class="kpi-label">Despesas Líquidas</div><div class="kpi-val" style="color:#dc2626;">' + formatarMoeda(despesasLiquidas) + '</div></div>' +
-        '<div class="kpi-card"><div class="kpi-label">Doações</div><div class="kpi-val" style="color:#0369a1;">' + formatarMoeda(doacoes) + '</div></div>';
+        '<div class="kpi-card"><div class="kpi-label">Doações</div><div class="kpi-val" style="color:#0369a1;">' + formatarMoeda(doacoes) + '</div></div>' +
+        (Math.abs(pagoParaOutro) > 0.004
+          ? '<div class="kpi-card"><div class="kpi-label">Pago p/ ' + outroUser + ' (Acerto)</div><div class="kpi-val" style="color:#0f766e;">' + formatarMoeda(pagoParaOutro) + '</div><div class="kpi-sub">Não entra no seu orçamento</div></div>'
+          : '');
+
+      // Detector automático de duplicados exatos no extrato visível
+      renderizarBannerDuplicadosExtrato(visiveis);
 
       const lista = document.getElementById('listaLancamentos');
       const barLote = document.getElementById('barraSelecaoExtrato');
@@ -6075,17 +6118,22 @@
       atualizarBarraSelecaoExtrato();
 
       lista.innerHTML = visiveis.map(function(item) {
+        const ehIndOutro = !ehCasal && item.titularidade !== 'Compartilhado' && item.titularidade !== 'Individual ' + nomeUser;
         let tags = '';
         if (item.bloco === 'Receita') tags += '<span class="tag tag-rec">Receita</span>';
         if (item.ehReembolso) tags += '<span class="tag tag-reemb">Reembolso</span>';
         if (item.titularidade === 'Compartilhado') tags += '<span class="tag tag-comp">50/50</span>';
-        if (item.titularidade === 'Individual Ana') tags += '<span class="tag tag-ana">Ana</span>';
+        if (item.titularidade === 'Individual Ana') tags += '<span class="tag tag-ana">' + (ehIndOutro ? 'Ana · Acerto' : 'Ana') + '</span>';
+        if (item.titularidade === 'Individual Julio' && ehIndOutro) tags += '<span class="tag tag-comp">Julio · Acerto</span>';
         if (item.totalParcelas > 1) tags += '<span class="tag">' + item.parcelaAtual + '/' + item.totalParcelas + '</span>';
         if (item.comprovanteUrl) tags += renderizarTagsComprovantes(item.comprovanteUrl);
 
-        const valorExibido = (!ehCasal && item.titularidade === 'Compartilhado')
-          ? formatarMoeda(item.valor / 2) + ' <small style="color:#64748b;">(de ' + formatarMoeda(item.valor) + ')</small>'
-          : formatarMoeda(item.valor);
+        let valorExibido = formatarMoeda(item.valor);
+        if (!ehCasal && item.titularidade === 'Compartilhado') {
+          valorExibido = formatarMoeda(item.valor / 2) + ' <small style="color:#64748b;">(de ' + formatarMoeda(item.valor) + ')</small>';
+        } else if (ehIndOutro) {
+          valorExibido = formatarMoeda(item.valor) + ' <small style="color:#0f766e;">(Acerto)</small>';
+        }
 
         const sel = !!estado.selecionadosExtrato[item.id];
         const verboPag = (item.bloco === 'Receita' || item.ehReembolso) ? 'Recebido por ' : 'Pago por ';
@@ -6173,6 +6221,7 @@
           if (idx >= 0) estado.todosLancamentos[idx] = res.itemAtualizado;
           fecharModalEdicao();
           atualizarTelasInstantaneo();
+          mostrarToast('Lançamento atualizado.', 'ok');
         })
         .withFailureHandler(function(err) {
           btn.disabled = false;
@@ -6592,6 +6641,7 @@
         google.script.run
           .withSuccessHandler(function(analisados) {
             estado.itensImportacao = analisados;
+            estado.loteImportId = 'LOTE-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
             renderizarTabelaImportacao();
           })
           .withFailureHandler(function(err) {
@@ -6725,13 +6775,19 @@
           ocultarCarregamento();
           btn.disabled = false;
           btn.textContent = 'Importar lançamentos selecionados';
-          if (res.itensCriados && res.itensCriados.length > 0) {
-            estado.todosLancamentos = estado.todosLancamentos.concat(res.itensCriados);
+          if (res.loteJaProcessado) {
+            mostrarMensagem('msgImport', 'Este lote já havia sido importado. Nenhuma duplicata foi criada.', true);
+          } else {
+            if (res.itensCriados && res.itensCriados.length > 0) {
+              estado.todosLancamentos = estado.todosLancamentos.concat(res.itensCriados);
+            }
+            const msgOk = pluralizar(res.importados, 'lançamento importado', 'lançamentos importados') + ' com sucesso.' + (res.avisoRegras ? (' ' + res.avisoRegras) : '');
+            mostrarMensagem('msgImport', msgOk, true);
           }
           document.getElementById('areaRevisaoImport').style.display = 'none';
           document.getElementById('arquivoExtrato').value = '';
           estado.itensImportacao = [];
-          mostrarMensagem('msgImport', pluralizar(res.importados, 'lançamento importado', 'lançamentos importados') + ' com sucesso.', true);
+          estado.loteImportId = '';
           atualizarTelasInstantaneo();
         })
         .withFailureHandler(function(err) {
@@ -6740,7 +6796,7 @@
           btn.textContent = 'Importar lançamentos selecionados';
           mostrarMensagem('msgImport', 'Erro na importação: ' + err.message, false);
         })
-        .importarLoteLancamentos(selecionados);
+        .importarLoteLancamentos(selecionados, estado.loteImportId);
     }
 
 
@@ -7495,7 +7551,7 @@
 
       const recsVisiveis = estado.recorrentes.filter(function(r) {
         if (ehCasal) return true;
-        return r.titularidade === 'Compartilhado' || r.titularidade === 'Individual ' + nomeUser;
+        return r.titularidade === 'Compartilhado' || r.titularidade === 'Individual ' + nomeUser || r.pagador === nomeUser;
       }).slice().sort(function(a, b) { return a.diaVencimento - b.diaVencimento; });
 
       let totalPrevisto = 0;
@@ -7503,7 +7559,8 @@
       let qtdPendentes = 0;
 
       const itensCal = recsVisiveis.map(function(r) {
-        const fator = (!ehCasal && r.titularidade === 'Compartilhado') ? 0.5 : 1;
+        const ehIndOutro = !ehCasal && r.titularidade !== 'Compartilhado' && r.titularidade !== 'Individual ' + nomeUser;
+        const fator = ehIndOutro ? 0 : ((!ehCasal && r.titularidade === 'Compartilhado') ? 0.5 : 1);
         const valUser = r.valor * fator;
         const lancadoObj = lancsGrupos['REC-' + r.id] || lancsMes.find(function(l) {
           return l.categoria === r.categoria && l.descricao.toLowerCase() === r.descricao.toLowerCase();
@@ -7554,9 +7611,10 @@
 
       boxCal.innerHTML = itensCal.map(function(item) {
         const r = item.rec;
+        const ehIndOutroRec = !ehCasal && r.titularidade !== 'Compartilhado' && r.titularidade !== 'Individual ' + nomeUser;
         const valExib = (!ehCasal && r.titularidade === 'Compartilhado')
           ? formatarMoeda(item.valUser) + ' <small style="color:#64748b;">(de ' + formatarMoeda(r.valor) + ')</small>'
-          : formatarMoeda(r.valor);
+          : (ehIndOutroRec ? (formatarMoeda(r.valor) + ' <small style="color:#0f766e;">(Acerto)</small>') : formatarMoeda(r.valor));
 
         const btnLancar = !item.jaPago
           ? '<button type="button" class="btn-mini btn-mini-ok" onclick="lancarRecorrenteUnica(\'' + r.id + '\')">Lançar mês</button>'
@@ -8703,6 +8761,7 @@
     }
 
     function aoMudarMes() {
+      estado.selecionadosExtrato = {};
       atualizarLabelMes();
       atualizarTelasInstantaneo();
     }
@@ -9032,7 +9091,9 @@
     }
 
     function excluirSelecionadosExtrato() {
-      const ids = Object.keys(estado.selecionadosExtrato).filter(function(k) { return !!estado.selecionadosExtrato[k]; });
+      const visSet = {};
+      (estado.ultimosVisiveisExtrato || []).forEach(function(id) { visSet[id] = true; });
+      const ids = Object.keys(estado.selecionadosExtrato).filter(function(k) { return !!estado.selecionadosExtrato[k] && !!visSet[k]; });
       if (ids.length === 0) return;
 
       abrirSheetConfirm({
@@ -10060,17 +10121,131 @@
       });
     }
 
-    // Bloqueio automático após 5 minutos em segundo plano
+    // Bloqueio automático após 5 minutos e sincronização em segundo plano após 20 segundos
     document.addEventListener('visibilitychange', function() {
       if (document.hidden) {
         ocultoEmTimestamp = Date.now();
-      } else if (ocultoEmTimestamp > 0 && estado.jaInicializado && (estado.pinConfigurado || !ehAmbienteAppsScript())) {
-        if ((Date.now() - ocultoEmTimestamp) > (5 * 60 * 1000)) {
-          bloquearTelaAgora('Sessão bloqueada após 5 minutos em segundo plano.');
-        }
+      } else if (ocultoEmTimestamp > 0 && estado.jaInicializado) {
+        const decorrido = Date.now() - ocultoEmTimestamp;
         ocultoEmTimestamp = 0;
+        if ((estado.pinConfigurado || !ehAmbienteAppsScript()) && decorrido > (5 * 60 * 1000)) {
+          bloquearTelaAgora('Sessão bloqueada após 5 minutos em segundo plano.');
+        } else if (decorrido > (20 * 1000)) {
+          sincronizarDadosServidor(true);
+        }
       }
     });
+
+    function sincronizarDadosServidor(silencioso) {
+      const syncEl = document.getElementById('syncPill');
+      const btn = document.getElementById('btnSincronizarAgora');
+      if (syncEl) syncEl.style.display = 'inline-block';
+      if (btn) btn.disabled = true;
+
+      google.script.run
+        .withSuccessHandler(function(dados) {
+          if (syncEl) syncEl.style.display = 'none';
+          if (btn) btn.disabled = false;
+          aplicarDadosBootstrap(dados, false);
+          atualizarStatusSegurancaUI();
+          if (!silencioso) mostrarToast('Dados atualizados com a planilha.', 'ok');
+        })
+        .withFailureHandler(function(err) {
+          if (syncEl) syncEl.style.display = 'none';
+          if (btn) btn.disabled = false;
+          if (!silencioso) mostrarToast('Não foi possível atualizar agora: ' + ((err && err.message) || 'sem conexão'), 'erro');
+        })
+        .obterBootstrapInicial();
+    }
+
+    function limparSelecaoExtratoERender() {
+      estado.selecionadosExtrato = {};
+      renderizarExtrato();
+    }
+
+    function renderizarBannerDuplicadosExtrato(visiveis) {
+      const box = document.getElementById('bannerDuplicadosExtrato');
+      if (!box) return;
+      const vistos = {};
+      const idsExtras = [];
+      const gruposResumo = {};
+
+      (visiveis || []).forEach(function(it) {
+        if (it.totalParcelas > 1) return;
+        const descChave = String(it.descricao || '').trim().toLowerCase();
+        const chave = [
+          it.dataCompra,
+          it.mesFatura,
+          descChave,
+          (Number(it.valor) || 0).toFixed(2),
+          it.pagador,
+          it.titularidade,
+          it.ehReembolso ? 'R' : 'D'
+        ].join('|');
+        if (!vistos[chave]) {
+          vistos[chave] = it;
+        } else {
+          idsExtras.push(it.id);
+          if (!gruposResumo[chave]) {
+            gruposResumo[chave] = { desc: it.descricao, valor: it.valor, totalCopias: 2 };
+          } else {
+            gruposResumo[chave].totalCopias++;
+          }
+        }
+      });
+
+      estado.duplicadosExtratoIds = idsExtras;
+      estado.duplicadosExtratoResumo = Object.keys(gruposResumo).map(function(k) { return gruposResumo[k]; });
+
+      if (idsExtras.length === 0) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+
+      box.style.display = 'flex';
+      box.className = 'alerta-banner alerta-amarelo';
+      box.innerHTML =
+        '<span>Encontrados <strong>' + pluralizar(idsExtras.length, 'lançamento duplicado exato', 'lançamentos duplicados exatos') + '</strong> nesta visualização (incluindo itens pagos por você para o outro).</span>' +
+        '<button type="button" class="btn-mini btn-mini-warn" style="white-space:nowrap;" onclick="limparDuplicadosExtratoUI()">Limpar duplicados</button>';
+    }
+
+    function limparDuplicadosExtratoUI() {
+      const ids = (estado.duplicadosExtratoIds || []).slice();
+      if (ids.length === 0) return;
+      const resumoTxt = (estado.duplicadosExtratoResumo || []).slice(0, 6).map(function(g) {
+        return g.desc + ' (' + formatarMoedaReal(g.valor) + ' · ' + g.totalCopias + 'x → manter 1x)';
+      }).join(' | ');
+      const maisTxt = estado.duplicadosExtratoResumo.length > 6 ? (' e mais ' + pluralizar(estado.duplicadosExtratoResumo.length - 6, 'grupo', 'grupos')) : '';
+
+      abrirSheetConfirm({
+        titulo: 'Limpar ' + pluralizar(ids.length, 'cópia duplicada', 'cópias duplicadas'),
+        mensagem: 'Vamos manter 1 cópia de cada lançamento e apagar apenas os ' + ids.length + ' excedentes da planilha (atualizando automaticamente para você e para a Ana): ' + resumoTxt + maisTxt + '.',
+        textoConfirmar: 'Limpar agora',
+        perigoso: true,
+        onConfirmar: function() {
+          const mapa = {};
+          ids.forEach(function(id) { mapa[id] = true; });
+          const backup = estado.todosLancamentos.slice();
+          mostrarCarregamento('Limpando ' + pluralizar(ids.length, 'duplicata', 'duplicatas') + '...');
+          google.script.run
+            .withSuccessHandler(function(res) {
+              ocultarCarregamento();
+              estado.todosLancamentos = estado.todosLancamentos.filter(function(l) { return !mapa[l.id]; });
+              estado.selecionadosExtrato = {};
+              atualizarTelasInstantaneo();
+              mostrarToast(pluralizar(res.removidos || ids.length, 'cópia duplicada removida', 'cópias duplicadas removidas') + ' com sucesso.', 'ok');
+            })
+            .withFailureHandler(function(err) {
+              ocultarCarregamento();
+              estado.todosLancamentos = backup;
+              atualizarTelasInstantaneo();
+              mostrarToast('Erro ao limpar duplicados: ' + err.message, 'erro');
+            })
+            .excluirLancamentosEmLote(ids);
+        }
+      });
+    }
 
     // --- ITEM 1: TORNAR GASTO VARIÁVEL EM CONTA FIXA ---
     function tornarLancamentoFixoUI() {
